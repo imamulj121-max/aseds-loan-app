@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="as">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASEDS Loan Management</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 520px;
+      margin: 30px auto;
+      padding: 16px;
+      background: #f5f6fa;
+    }
+    .card {
+      background: #fff;
+      padding: 18px;
+      border-radius: 8px;
+      margin-bottom: 18px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+    input, button {
+      width: 100%;
+      padding: 10px;
+      margin: 6px 0 12px;
+      box-sizing: border-box;
+    }
+    button {
+      background: #1a73e8;
+      color: #fff;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:hover {
+      background: #1558b0;
+    }
+    #status {
+      font-weight: bold;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h2>এডমিন লগ-ইন</h2>
+    <input type="email" id="email" placeholder="Email" required />
+    <input type="password" id="password" placeholder="Password" required />
+    <button id="loginBtn" type="button">লগ-ইন কৰক</button>
+    <p id="authStatus">লগ-ইন হোৱা নাই</p>
+  </div>
+
+  <div class="card">
+    <h2>নতুন লোন ছেভ কৰক</h2>
+    <form id="loanForm">
+      <input type="text" id="borrowerName" placeholder="গ্ৰাহকৰ নাম" required />
+      <input type="tel" id="phone" placeholder="ফোন নম্বৰ" required />
+      <input type="number" id="amount" placeholder="ঋণৰ পৰিমাণ (₹)" required />
+      <input type="number" step="0.1" id="interestRate" placeholder="সুতৰ হাৰ (%)" required />
+      <input type="number" id="tenureMonths" placeholder="ম্যাদ (মাহ)" required />
+      <button type="submit">লোন ছেভ কৰক</button>
+    </form>
+    <p id="status"></p>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      addDoc,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCjHEjD5PdlPq6BmUQtgAxvWQjuW-OPeWo",
+      authDomain: "aseds-loan-management.firebaseapp.com",
+      projectId: "aseds-loan-management",
+      storageBucket: "aseds-loan-management.firebasestorage.app",
+      messagingSenderId: "15755971347",
+      appId: "1:15755971347:web:f56add4fc1004d792ce8e6"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const authStatus = document.getElementById("authStatus");
+    const statusEl = document.getElementById("status");
+
+    onAuthStateChanged(auth, (user) => {
+      authStatus.textContent = user
+        ? `লগ-ইন হৈ আছে: ${user.email}`
+        : "লগ-ইন হোৱা নাই";
+    });
+
+    document.getElementById("loginBtn").addEventListener("click", async () => {
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+        statusEl.textContent = "লগ-ইন সফল হ’ল।";
+      } catch (err) {
+        statusEl.textContent = "লগ-ইন বিফল: " + err.message;
+      }
+    });
+
+    document.getElementById("loanForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      if (!auth.currentUser) {
+        statusEl.textContent = "প্ৰথমে এডমিন লগ-ইন কৰক।";
+        return;
+      }
+
+      try {
+        const docRef = await addDoc(collection(db, "loans"), {
+          borrowerName: document.getElementById("borrowerName").value.trim(),
+          phone: document.getElementById("phone").value.trim(),
+          amount: Number(document.getElementById("amount").value),
+          interestRate: Number(document.getElementById("interestRate").value),
+          tenureMonths: Number(document.getElementById("tenureMonths").value),
+          status: "pending",
+          createdBy: auth.currentUser.uid,
+          createdAt: serverTimestamp()
+        });
+
+        statusEl.textContent = `লোন ছেভ হ’ল! ID: ${docRef.id}`;
+        e.target.reset();
+      } catch (err) {
+        statusEl.textContent = "ভুল হ’ল: " + err.message;
+      }
+    });
+  </script>
+</body>
+</html>
